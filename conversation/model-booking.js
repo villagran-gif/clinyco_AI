@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { activeBooking, activeBranch } from '../config/operating-scope.js';
 
 const fingerprint = (slot, patient) => createHash('sha256').update(JSON.stringify({
   slot, rut:patient.rut, email:patient.email, fono:patient.fono,
@@ -29,6 +30,7 @@ export async function runModelBooking({state,plan,userText,messageId,search,rese
     return 'Dejé de preparar esta reserva. Esto no cancela ninguna cita ya registrada en Medinet.';
   }
   if (plan.operation === 'search') {
+    if (plan.branchId && !activeBranch(plan.branchId)) return 'Actualmente atendemos en Santiago, Calama una vez al mes y por telemedicina.';
     const result = await search({query:plan.query,branchId:plan.branchId || undefined});
     await assertActive();
     booking.pendingSlots = result.available_slots || [];
@@ -38,10 +40,11 @@ export async function runModelBooking({state,plan,userText,messageId,search,rese
   }
   if (plan.operation === 'select') {
     const slot = booking.pendingSlots?.[plan.slotIndex - 1];
-    if (!slot || slot.source !== 'agendaweb') return 'Esa opción no corresponde a los cupos consultados. Necesitamos consultar la disponibilidad nuevamente.';
+    if (!activeBooking(slot) || slot.source !== 'agendaweb') return 'Esa opción no corresponde a los cupos consultados. Necesitamos consultar la disponibilidad nuevamente.';
     booking.chosenSlot = slot;booking.modelConfirmation=null;
   }
   if (!booking.chosenSlot) return 'Primero necesitamos consultar y elegir un cupo publicado para preparar la reserva.';
+  if (!activeBooking(booking.chosenSlot)) { booking.chosenSlot=null; booking.pendingSlots=[]; booking.modelConfirmation=null; await persist(); return 'Ese cupo ya no corresponde a nuestros servicios activos. Consultemos la disponibilidad actual.'; }
   const missing = required.filter(([key]) => !patient[key]).map(([,label]) => label);
   if (missing.length) {
     await persist();

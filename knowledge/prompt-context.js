@@ -1,4 +1,5 @@
 import { readAllKnowledge } from "./repository.js";
+import { OPERATING_SCOPE } from "../config/operating-scope.js";
 
 function listActiveRecords(payload) {
   if (!payload || !Array.isArray(payload.records)) return [];
@@ -13,11 +14,11 @@ function formatList(values = []) {
 
 export function buildKnowledgePromptContext() {
   const snapshot = readAllKnowledge();
-  const lines = [];
+  const lines = [OPERATING_SCOPE];
 
   // --- Profesionales detalle operativo (from "Equipo medico" tab) ---
   const profDetail = (snapshot.professionals_detail?.records || [])
-    .filter((r) => r && r.nombre_profesional)
+    .filter((r) => r && /rodrigo\s+villagr[aá]n/i.test(r.nombre_profesional || ""))
     .slice(0, 60);
   if (profDetail.length) {
     lines.push("Base de conocimiento operativa:");
@@ -63,7 +64,7 @@ export function buildKnowledgePromptContext() {
   }
 
   // --- FAQ seguras ---
-  const faqs = listActiveRecords(snapshot.faq_medical_safe).slice(0, 10);
+  const faqs = listActiveRecords(snapshot.faq_medical_safe).filter(f => !/antofagasta|nutricionista|psic[oó]log|endoscop|cirug[ií]a pl[aá]stica/i.test([f.pregunta_frecuente,f.respuesta_aprobada,f.notas_para_bot].join(' '))).slice(0, 10);
   if (faqs.length) {
     lines.push("- FAQ seguras:");
     for (const faq of faqs) {
