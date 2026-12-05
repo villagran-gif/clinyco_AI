@@ -5,15 +5,51 @@
   "descripcion": "Procedimientos y reglas de orientacion segura.",
   "mensaje_para_equipo": "Una fila por procedimiento o evaluacion. No poner diagnosticos ni promesas medicas.",
   "columns": [
-    { "header": "Activo", "key": "activo", "type": "boolean" },
-    { "header": "Procedimiento", "key": "procedimiento", "type": "string" },
-    { "header": "Categoria", "key": "categoria", "type": "string" },
-    { "header": "Requiere peso y estatura", "key": "requiere_peso_estatura", "type": "boolean" },
-    { "header": "Se puede orientar sin RUT", "key": "se_puede_orientar_sin_rut", "type": "boolean" },
-    { "header": "Profesionales sugeridos", "key": "profesionales_sugeridos", "type": "list" },
-    { "header": "Sedes sugeridas", "key": "sedes_sugeridas", "type": "list" },
-    { "header": "Observaciones", "key": "observaciones", "type": "string" },
-    { "header": "Notas para el bot", "key": "notas_para_bot", "type": "string" }
+    {
+      "header": "Activo",
+      "key": "activo",
+      "type": "boolean"
+    },
+    {
+      "header": "Procedimiento",
+      "key": "procedimiento",
+      "type": "string"
+    },
+    {
+      "header": "Categoria",
+      "key": "categoria",
+      "type": "string"
+    },
+    {
+      "header": "Requiere peso y estatura",
+      "key": "requiere_peso_estatura",
+      "type": "boolean"
+    },
+    {
+      "header": "Se puede orientar sin RUT",
+      "key": "se_puede_orientar_sin_rut",
+      "type": "boolean"
+    },
+    {
+      "header": "Profesionales sugeridos",
+      "key": "profesionales_sugeridos",
+      "type": "list"
+    },
+    {
+      "header": "Sedes sugeridas",
+      "key": "sedes_sugeridas",
+      "type": "list"
+    },
+    {
+      "header": "Observaciones",
+      "key": "observaciones",
+      "type": "string"
+    },
+    {
+      "header": "Notas para el bot",
+      "key": "notas_para_bot",
+      "type": "string"
+    }
   ],
   "records": [
     {
@@ -22,10 +58,16 @@
       "categoria": "Bariatrica",
       "requiere_peso_estatura": true,
       "se_puede_orientar_sin_rut": true,
-      "profesionales_sugeridos": ["Nelson Aros", "Rodrigo Villagran", "Alberto Sirabo"],
-      "sedes_sugeridas": ["Antofagasta", "Santiago"],
+      "profesionales_sugeridos": [
+        "Rodrigo Villagran"
+      ],
+      "sedes_sugeridas": [
+        "Santiago",
+        "Calama",
+        "Telemedicina"
+      ],
       "observaciones": "La manga reduce el estomago a un tubo estrecho y no hace bypass intestinal. Se usa como cirugia bariatrica primaria y puede mejorar peso y enfermedades metabolicas.",
-      "notas_para_bot": "Explicarla simple: estomago mas pequeño, sin desviar intestino. No prometer resultados ni decir que es mejor para una persona sin evaluacion."
+      "notas_para_bot": "Explicarla simple: estomago mas pequeño, sin desviar intestino. No prometer resultados ni decir que es mejor para una persona sin evaluacion. Ofrecer evaluación; no afirmar que se opera en Calama."
     },
     {
       "activo": true,
@@ -33,10 +75,16 @@
       "categoria": "Bariatrica",
       "requiere_peso_estatura": true,
       "se_puede_orientar_sin_rut": true,
-      "profesionales_sugeridos": ["Nelson Aros", "Rodrigo Villagran", "Alberto Sirabo"],
-      "sedes_sugeridas": ["Antofagasta", "Santiago"],
+      "profesionales_sugeridos": [
+        "Rodrigo Villagran"
+      ],
+      "sedes_sugeridas": [
+        "Santiago",
+        "Calama",
+        "Telemedicina"
+      ],
       "observaciones": "Crea un reservorio gastrico pequeno y conecta el intestino en Y de Roux, desviando el paso de alimento por duodeno y yeyuno proximal. Tiene efecto restrictivo y metabolico y suele considerarse cuando el reflujo es un problema relevante.",
-      "notas_para_bot": "Explicarlo sin tecnicismos excesivos. No indicar bypass personalizado sin evaluacion medica."
+      "notas_para_bot": "Explicarlo sin tecnicismos excesivos. No indicar bypass personalizado sin evaluacion medica. Ofrecer evaluación; no afirmar que se opera en Calama."
     },
     {
       "activo": true,
@@ -44,10 +92,16 @@
       "categoria": "Bariatrica revisional",
       "requiere_peso_estatura": true,
       "se_puede_orientar_sin_rut": true,
-      "profesionales_sugeridos": ["Rodrigo Villagran", "Nelson Aros", "Alberto Sirabo"],
-      "sedes_sugeridas": ["Antofagasta", "Santiago"],
+      "profesionales_sugeridos": [
+        "Rodrigo Villagran"
+      ],
+      "sedes_sugeridas": [
+        "Santiago",
+        "Calama",
+        "Telemedicina"
+      ],
       "observaciones": "Es una cirugia revisional. Las causas frecuentes para evaluarla son reflujo gastroesofagico persistente o severo despues de la manga, hernia hiatal asociada, reganancia o recurrencia de peso y respuesta insuficiente de peso. No es automatica: requiere estudiar la causa y la anatomia antes de decidir.",
-      "notas_para_bot": "Si preguntan por conversion, responder primero el motivo principal y luego preguntar si el problema es reflujo, reganancia de peso o ambos. No afirmar que necesita conversion sin evaluacion."
+      "notas_para_bot": "Si preguntan por conversion, responder primero el motivo principal y luego preguntar si el problema es reflujo, reganancia de peso o ambos. No afirmar que necesita conversion sin evaluacion. Ofrecer evaluación; no afirmar que se opera en Calama."
     },
     {
       "activo": true,
@@ -55,21 +109,27 @@
       "categoria": "Bariatrica",
       "requiere_peso_estatura": true,
       "se_puede_orientar_sin_rut": true,
-      "profesionales_sugeridos": ["Nelson Aros", "Rodrigo Villagran", "Alberto Sirabo"],
-      "sedes_sugeridas": ["Antofagasta", "Santiago"],
+      "profesionales_sugeridos": [
+        "Rodrigo Villagran"
+      ],
+      "sedes_sugeridas": [
+        "Santiago",
+        "Calama",
+        "Telemedicina"
+      ],
       "observaciones": "Pedir peso y estatura para orientacion inicial.",
-      "notas_para_bot": "Aclarar que el IMC es solo una referencia inicial."
+      "notas_para_bot": "Aclarar que el IMC es solo una referencia inicial. Ofrecer evaluación; no afirmar que se opera en Calama."
     },
     {
-      "activo": true,
+      "activo": false,
       "procedimiento": "Cirugia plastica",
       "categoria": "Plastica",
       "requiere_peso_estatura": false,
       "se_puede_orientar_sin_rut": true,
-      "profesionales_sugeridos": ["Francisco Bencina", "Edmundo Ziede", "Rosirys Ruiz"],
-      "sedes_sugeridas": ["Antofagasta"],
-      "observaciones": "Primero entender interes y cobertura.",
-      "notas_para_bot": "No inventar precios."
+      "profesionales_sugeridos": [],
+      "sedes_sugeridas": [],
+      "observaciones": "Servicio no disponible en Clínyco.",
+      "notas_para_bot": "No ofrecer ni agendar."
     },
     {
       "activo": true,
@@ -77,21 +137,78 @@
       "categoria": "General",
       "requiere_peso_estatura": false,
       "se_puede_orientar_sin_rut": true,
-      "profesionales_sugeridos": [],
-      "sedes_sugeridas": ["Antofagasta", "Calama", "Santiago"],
+      "profesionales_sugeridos": [
+        "Rodrigo Villagran"
+      ],
+      "sedes_sugeridas": [
+        "Santiago",
+        "Calama",
+        "Telemedicina"
+      ],
       "observaciones": "Si el usuario menciona hernia o vesicula, orientar sin diagnosticar.",
-      "notas_para_bot": "No inventar agenda."
+      "notas_para_bot": "No inventar agenda. Ofrecer evaluación; no afirmar que se opera en Calama."
     },
     {
-      "activo": true,
+      "activo": false,
       "procedimiento": "Endoscopia",
       "categoria": "General",
       "requiere_peso_estatura": false,
       "se_puede_orientar_sin_rut": true,
       "profesionales_sugeridos": [],
-      "sedes_sugeridas": ["Antofagasta"],
-      "observaciones": "Disponible solo en Antofagasta.",
-      "notas_para_bot": "Si preguntan por otra ciudad, explicarlo con claridad."
+      "sedes_sugeridas": [],
+      "observaciones": "Servicio no disponible en Clínyco.",
+      "notas_para_bot": "No ofrecer ni agendar."
+    },
+    {
+      "activo": true,
+      "procedimiento": "Controles postoperatorios",
+      "categoria": "Seguimiento",
+      "requiere_peso_estatura": false,
+      "se_puede_orientar_sin_rut": true,
+      "profesionales_sugeridos": [
+        "Rodrigo Villagran"
+      ],
+      "sedes_sugeridas": [
+        "Santiago",
+        "Calama",
+        "Telemedicina"
+      ],
+      "observaciones": "Evaluación con cirujano; verificar pertinencia y cobertura.",
+      "notas_para_bot": "No prometer cobertura PAD, precio ni procedimiento sin evaluación y verificación."
+    },
+    {
+      "activo": true,
+      "procedimiento": "Hernia hiatal",
+      "categoria": "General",
+      "requiere_peso_estatura": false,
+      "se_puede_orientar_sin_rut": true,
+      "profesionales_sugeridos": [
+        "Rodrigo Villagran"
+      ],
+      "sedes_sugeridas": [
+        "Santiago",
+        "Calama",
+        "Telemedicina"
+      ],
+      "observaciones": "Evaluación con cirujano; verificar pertinencia y cobertura.",
+      "notas_para_bot": "No prometer cobertura PAD, precio ni procedimiento sin evaluación y verificación."
+    },
+    {
+      "activo": true,
+      "procedimiento": "Bono PAD FONASA",
+      "categoria": "Cobertura",
+      "requiere_peso_estatura": false,
+      "se_puede_orientar_sin_rut": true,
+      "profesionales_sugeridos": [
+        "Rodrigo Villagran"
+      ],
+      "sedes_sugeridas": [
+        "Santiago",
+        "Calama",
+        "Telemedicina"
+      ],
+      "observaciones": "Evaluación con cirujano; verificar pertinencia y cobertura.",
+      "notas_para_bot": "No prometer cobertura PAD, precio ni procedimiento sin evaluación y verificación."
     }
   ]
 }
