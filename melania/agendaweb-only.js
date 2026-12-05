@@ -1,4 +1,5 @@
 import { isEndoscopyBooking } from "./booking-policy.js";
+import { activeBooking } from "../config/operating-scope.js";
 export const UNAVAILABLE = "No puedo confirmar cupos publicados en Agenda Web en este momento. Nuestro equipo debe revisar tu solicitud.";
 const norm = v => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const positive = v => Number.isFinite(Number(v)) && Number(v) > 0;
@@ -10,7 +11,7 @@ export function publishedProfessionals(rows, now = new Date()) {
   const time = p.hour+":"+p.minute;
   const end = new Date(Date.parse(today+"T12:00:00Z")+14*86400000).toISOString().slice(0,10);
   return (Array.isArray(rows) ? rows : []).flatMap(prof => {
-    if (isEndoscopyBooking({...prof,tipo:prof.tipo_cita}) || prof.is_resource === true ||
+    if (!activeBooking(prof) || isEndoscopyBooking({...prof,tipo:prof.tipo_cita}) || prof.is_resource === true ||
       prof.es_activo === false || prof.permite_agendaweb === false ||
       ![prof.id,prof.branchId,prof.especialidad_id,prof.tipo_cita,prof.duracion_cita].every(positive)) return [];
     const cupos = (prof.cupos || []).flatMap(c => {
@@ -26,6 +27,7 @@ export function publishedProfessionals(rows, now = new Date()) {
 export function publishedSlots(rows, {query,branchId,professionalId} = {}) {
   const tokens = norm(query).split(/\s+/).filter(t => t && !["dr","dra","doctor","doctora"].includes(t));
   return rows.flatMap(p => {
+    if (!activeBooking(p)) return [];
     if (branchId && String(p.branchId)!==String(branchId)) return [];
     if (professionalId && String(p.id)!==String(professionalId)) return [];
     const name = [p.nombres,p.paterno,p.materno].filter(Boolean).join(" ");
@@ -47,7 +49,7 @@ export function samePublishedSlot(a,b) {
 
 export async function reservePublishedSlot({slot,patientData,load,check,post}) {
   const failure = step => ({success:false,step,message:UNAVAILABLE,patient_reply:UNAVAILABLE});
-  if (!slot || isEndoscopyBooking({...slot,tipo:slot.tipoCitaId})) return failure("agendaweb_only");
+  if (!activeBooking(slot) || isEndoscopyBooking({...slot,tipo:slot.tipoCitaId})) return failure("agendaweb_only");
   const eligibility = await check(slot.branchId,patientData.rut || patientData.run || "");
   // This existing-patient route must not silently create an incomplete patient record.
   if (eligibility?.paciente_existe !== true || eligibility?.puede_agendar === false) return failure("patient_review_required");
