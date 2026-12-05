@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runModelBooking } from '../conversation/model-booking.js';
 
-const slot={source:'agendaweb',professionalId:'10',branchId:1,specialtyId:'2',tipoCitaId:'3',duration:20,dataDia:'2026-09-20',date:'20/09/2026',time:'10:00',professional:'Profesional sintético',branchName:'Santiago'};
+const slot={source:'agendaweb',professionalId:'13',branchId:41,specialtyId:'2',tipoCitaId:'3',duration:20,dataDia:'2026-09-20',date:'20/09/2026',time:'10:00',professional:'Profesional sintético',branchName:'Santiago'};
 function fixture() {
   const state={identity:{},conversation:{facts:[{subject:'self',field:'rut',value:'12.345.678-5'},{subject:'self',field:'email',value:'test@example.test'},{subject:'self',field:'phone',value:'+56911111111'}]},booking:{pendingSlots:[slot]}};
   let posts=0,saves=0;
@@ -58,4 +58,13 @@ test('unverified historical identity cannot supply booking credentials',async()=
 test('abandoning a draft never invokes cancellation or claims an existing appointment was cancelled',async()=>{
   const f=fixture();await prepare(f);
   assert.match(await f.run({operation:'cancel_draft'},'No quiero continuar'),/no cancela ninguna cita/);assert.equal(f.posts,0);
+});
+
+test('closed branch and inactive professional cannot be booked from stale conversation',async()=>{
+  for(const change of [{branchId:39},{professionalId:'99'}]){
+    const f=fixture();f.state.booking.pendingSlots=[{...slot,...change}];
+    await f.run({operation:'select',slotIndex:1});assert.equal(f.posts,0);
+    f.state.booking.chosenSlot={...slot,...change};
+    await f.run({operation:'confirm'},'Sí');assert.equal(f.posts,0);assert.equal(f.state.booking.chosenSlot,null);
+  }
 });
