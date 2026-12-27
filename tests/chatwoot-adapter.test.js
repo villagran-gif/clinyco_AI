@@ -136,3 +136,20 @@ test("imagen adjunta sin texto no se descarta y se entrega a visión", () => {
   assert.equal(info.hasUserImageAttachment, true);
   assert.equal(info.hasVisualInput, true);
 });
+
+test("nota de voz sin texto no se descarta en silencio", () => {
+  const info = parseChatwootInbound({
+    ...incoming,
+    content: "",
+    attachments: [{ id: 89, file_type: "audio", data_url: "https://cdn.example.com/nota.ogg" }],
+  });
+  assert.match(info.userText, /nota de voz/);
+  assert.equal(info.eventType, "conversation:message");
+  assert.deepEqual(info.imageUrls, []);
+});
+
+test("audio con texto conserva el texto del paciente y un audio saliente no crea turno", () => {
+  const audio = [{ id: 90, file_type: "audio", data_url: "https://cdn.example.com/nota.ogg" }];
+  assert.equal(parseChatwootInbound({ ...incoming, content: "Hola", attachments: audio }).userText, "Hola");
+  assert.equal(parseChatwootInbound({ ...incoming, message_type: "outgoing", content: "", attachments: audio }).userText, "");
+});

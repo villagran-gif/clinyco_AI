@@ -21,7 +21,7 @@ function outbound({audio=false,pauseDuring=''}={}) {
     sendChatwootReply:async()=>{sent.push('intro');if(pauseDuring==='intro')active=false;return {messageId:1}},
     sendChatwootAttachment:async()=>{sent.push('attachment');return {messageId:2}},
     sendConversationReply:async(a,c,text)=>{sent.push(text);if(pauseDuring==='first')active=false;return {messageId:sent.length}},
-    addToHistory:(c,r,text)=>history.push(text),rememberOutboundReply:()=>{},maybeSyncPrivateLeadNote:async()=>{},
+    addToHistory:(c,r,text)=>history.push(text),rememberOutboundReply:()=>{},maybeSyncPrivateLeadNote:async()=>{},maybeSyncConversationLabels:async()=>{},
     botMessageLimitReached:()=>false,persistConversationMessage:async()=>{},saveConversationEvent:async()=>{},persistConversationSnapshot:async()=>{},
   };
   const send=vm.runInNewContext(sendSource+'\nsendManagedReply',context);
@@ -59,7 +59,7 @@ function inbound({mode='human_active',createdAt='2026-09-13T20:05:00Z',resumedAt
     buildOpenAISystemPrompt:()=>'',buildStateSummary:()=>'',getHistory:()=>history,
     askAntoniaAI:async x=>{modelInput=x;return typeof decision === 'string' ? decision : JSON.stringify(decision)},
     guardOpenAiSchedulingClaims:r=>({reply:r}),sendManagedReply:async args=>{sent++;return {ok:true,reply:args.reply}},
-    reviewErrorCode:()=>'',
+    reviewErrorCode:()=>'',existingAppointmentCheck:async()=>null,
   };
   const handler=vm.runInNewContext(handlerSource+'\nhandleInboundWebhook',context);
   const response={statusCode:200,status(n){this.statusCode=n;return this},json(body){this.body=body;return body}};
