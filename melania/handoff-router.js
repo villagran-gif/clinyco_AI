@@ -98,6 +98,12 @@ function validate(body) {
 export function createMelaniaHandoffRouter() {
   const router = Router();
 
+  // Modo de prueba (ANTONIA_TEST_PHONES): el gateway confirma citas de pacientes reales a
+  // través de estas rutas, así que responden como si el servicio siguiera apagado.
+  router.use((_req, res, next) => String(process.env.ANTONIA_TEST_PHONES || "").trim()
+    ? res.status(503).json({ error: "test_mode" })
+    : next());
+
   /**
    * POST /melania/start-from-confirmation
    *
