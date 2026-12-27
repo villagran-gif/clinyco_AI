@@ -70,6 +70,7 @@ import { registerImprovementApp } from "./antonia-improvements/chatwoot-app.js";
 import { runConfiguredSellRestore } from "./review/sell-restore.js";
 import { sendChatwootReply, sendChatwootAttachment } from "./chatwoot-adapter/client.js";
 import { maybeSyncPrivateLeadNote } from "./chatwoot-adapter/private-lead-note.js";
+import { maybeSyncConversationLabels } from "./chatwoot-adapter/conversation-labels.js";
 import reviewRouter from "./review/router.js";
 import { start as startFonasapadCron } from "./queue/cron.js";
 import { start as startMonthlyCron } from "./queue/monthly-cron.js";
@@ -2455,6 +2456,7 @@ async function sendManagedReply({
   try {
     await antoniaControl.assertActive(info.controlKey, info.controlRevision);
     await maybeSyncPrivateLeadNote({ conversationId, channel: channelLabel, state: latestState });
+    await maybeSyncConversationLabels({ conversationId, state: latestState, humanRequested: handoffReasonAfterSend === "patient_requested_human" });
   } catch (error) {
     if (!(error instanceof ControlError)) console.warn('ANTONIA_CARD_CONTROL_UNAVAILABLE');
   }
@@ -3554,6 +3556,7 @@ const handleInboundWebhook = async (req, res) => {
 
     state.system.lastInboundMessageId = messageId || state.system.lastInboundMessageId || null;
     state.system.lastQuestionKey = null;
+    if (info.referralContext?.sourceType === "ad") state.system.fromMetaAd = true;
 
     // Every conversational turn reaches the model. Only an explicit booking
     // decision may enter the existing validated transaction engine below.

@@ -21,7 +21,7 @@ function outbound({audio=false,pauseDuring=''}={}) {
     sendChatwootReply:async()=>{sent.push('intro');if(pauseDuring==='intro')active=false;return {messageId:1}},
     sendChatwootAttachment:async()=>{sent.push('attachment');return {messageId:2}},
     sendConversationReply:async(a,c,text)=>{sent.push(text);if(pauseDuring==='first')active=false;return {messageId:sent.length}},
-    addToHistory:(c,r,text)=>history.push(text),rememberOutboundReply:()=>{},maybeSyncPrivateLeadNote:async()=>{},
+    addToHistory:(c,r,text)=>history.push(text),rememberOutboundReply:()=>{},maybeSyncPrivateLeadNote:async()=>{},maybeSyncConversationLabels:async()=>{},
     botMessageLimitReached:()=>false,persistConversationMessage:async()=>{},saveConversationEvent:async()=>{},persistConversationSnapshot:async()=>{},
   };
   const send=vm.runInNewContext(sendSource+'\nsendManagedReply',context);
