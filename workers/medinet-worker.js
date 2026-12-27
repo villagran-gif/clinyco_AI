@@ -671,11 +671,9 @@ app.post("/melania/search", authMiddleware, async (req, res) => {
 
 // MelanIA: all clinic branches
 const MELANIA_BRANCHES = [
-  { id: 39, name: "Antofagasta Mall Arauco" },
   { id: 41, name: "Santiago" },
-  { id: 38, name: "Endoscopia Antofagasta" },
+  { id: 4, name: "Calama - DiagnoSalud" },
   { id: 2, name: "Telemedicina Médica" },
-  { id: 3, name: "Telemedicina Nutrición/Psicología" },
 ];
 
 /**
@@ -706,7 +704,7 @@ app.post("/melania/availability", authMiddleware, async (req, res) => {
     // Fetch specialties from main branch (39) as reference
     let specialties = [];
     try {
-      specialties = await fetchSpecialtiesByBranchNoAuth(39);
+      specialties = await fetchSpecialtiesByBranchNoAuth(41);
     } catch { /* ignore */ }
 
     const specMap = (specialties || []).map(s => ({ id: s.id, nombre: s.nombre, es_activa: s.es_activa }));

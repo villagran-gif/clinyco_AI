@@ -1,3 +1,4 @@
+import { activeBranch, activeBooking } from "../config/operating-scope.js";
 const base = () => String(process.env.MEDINET_WORKER_URL || '').replace(/\/+$/, '');
 const token = () => String(process.env.MEDINET_WORKER_TOKEN || '');
 
@@ -19,10 +20,12 @@ async function post(path, body, timeoutMs = 20000) {
 }
 
 export function searchSlotsOnChileVps({query, patientRut, branchId}) {
+  if (!activeBranch(branchId)) return Promise.resolve({success:false,available_slots:[],error:'inactive_branch'});
   return post('/medinet/api/search', {query, patientRut, branchId}, 30000);
 }
 
 export function bookSlotOnChileVps({slot, patientData, branchId}) {
+  if (!activeBooking({...slot,branchId:slot?.branchId ?? branchId}) || (branchId != null && Number(branchId) !== Number(slot?.branchId ?? branchId))) return Promise.resolve({success:false,step:'inactive_service'});
   return post('/medinet/api/book', {slot, patientData, branchId}, 30000);
 }
 

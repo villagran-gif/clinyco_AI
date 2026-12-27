@@ -331,7 +331,7 @@ export function getNextBestQuestion(state = {}, supportResult = null, sellResult
 
   if (resolved.caseType === "E") {
     return {
-      question: "Si eres paciente Clínyco pero no encuentro tus datos con la búsqueda por RUT, es probable que estés registrado solamente en ficha clínica y yo no tengo acceso. Una de nuestras agentes, enfermeras o nutricionistas te puede ayudar. Derivaré tu caso.",
+      question: "Si eres paciente Clínyco pero no encuentro tus datos con la búsqueda por RUT, es probable que estés registrado solamente en ficha clínica y yo no tengo acceso. Derivaré tu caso para revisión por nuestro equipo de atención.",
       reason: "Caso E: paciente declarado sin match en Sell ni Support.",
       missingFields: [],
       shouldDerive: true,

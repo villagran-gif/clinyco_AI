@@ -76,6 +76,11 @@ export function parseChatwootInbound(payload) {
   if (!userText && hasUserImageAttachment) {
     userText = "Te envío una imagen.";
   }
+  // Sin transcripción todavía: que el paciente reciba respuesta y pueda escribir,
+  // en vez de que su nota de voz se descarte en silencio.
+  if (!userText && messageType === "incoming" && attachments.some(isAudioAttachment)) {
+    userText = "[El paciente envió una nota de voz. No puedes escucharla: pídele amablemente que escriba su consulta.]";
+  }
 
   const phone = strOrNull(sender.phone_number);
   const name = strOrNull(sender.name);
@@ -171,6 +176,15 @@ function isImageAttachment(attachment) {
     /\b(png|jpe?g|webp|gif|bmp)\b/i.test(marker) ||
     /\.(png|jpe?g|webp|gif|bmp)(?:\?|$)/i.test(url)
   );
+}
+
+function isAudioAttachment(attachment) {
+  const marker = [
+    attachment?.file_type,
+    attachment?.content_type,
+    attachment?.mime_type,
+  ].filter(Boolean).join(" ").toLowerCase();
+  return marker.includes("audio") || /\.(ogg|oga|opus|mp3|m4a|aac|amr|wav)(?:\?|$)/i.test(attachmentUrl(attachment) || "");
 }
 
 function uniqueUrls(values) {

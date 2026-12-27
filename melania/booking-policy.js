@@ -1,5 +1,5 @@
 // Endoscopy appointments are handled exclusively by the human scheduling team.
-export const ENDOSCOPY_HANDOFF = "Las endoscopias deben agendarse directamente con nuestro equipo de atención. AntonIA y MelanIA no pueden ofrecer ni confirmar horas para ese procedimiento.";
+export const ENDOSCOPY_HANDOFF = "Actualmente no ofrecemos endoscopias en Clínyco. Podemos orientarte sobre una consulta con el cirujano si corresponde.";
 
 export function isEndoscopyBooking(value) {
   if (!value || typeof value !== "object") return false;

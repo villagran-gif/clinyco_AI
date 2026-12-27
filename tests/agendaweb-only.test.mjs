@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {publishedProfessionals,publishedSlots,reservePublishedSlot} from "../melania/agendaweb-only.js";
 const now=new Date("2026-09-08T15:00:00Z");
 const p={id:13,branchId:41,branchName:"Santiago",nombres:"Rodrigo",paterno:"Villagran",especialidad:"Cirugia",especialidad_id:5,tipo_cita:276,duracion_cita:20,cupos:[{fecha:"2026-09-09",horas:["14:00","14:00","25:00"]},{fecha:"2026-10-01",horas:["10:00"]}]};
-const rows=publishedProfessionals([p,{...p,duracion_cita:null},{...p,branchId:38},{...p,is_resource:true}],now);
+const rows=publishedProfessionals([p,{...p,duracion_cita:null},{...p,branchId:38},{...p,branchId:39},{...p,id:99},{...p,especialidad:'Nutricion'},{...p,is_resource:true}],now);
 assert.equal(rows.length,1);assert.deepEqual(rows[0].cupos,[{fecha:"2026-09-09",horas:["14:00"]}]);
 const slots=publishedSlots(rows,{professionalId:13,branchId:41});
 assert.equal(slots.length,1);assert.equal(slots[0].duration,20);

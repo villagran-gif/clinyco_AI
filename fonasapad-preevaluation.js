@@ -462,7 +462,7 @@ function nextRevisional(state, p) {
   if (!hasAnswer(p, "comorbidities")) return prompt("comorbidities", "tienes alguna enfermedad asociada?[[MSG]]diabetes presión alta apnea etc");
   if (!hasAnswer(p, "safety")) return prompt("safety", "hay embarazo actual o alguna enfermedad importante descompensada?");
   if (!hasAnswer(p, "insurance")) return prompt("insurance", "tienes fonasa isapre o particular?");
-  if (!hasAnswer(p, "city")) return prompt("city", "en que ciudad vives?[[MSG]]porque estamos en Santiago y Antofagasta");
+  if (!hasAnswer(p, "city")) return prompt("city", "en que ciudad vives?[[MSG]]porque atendemos en Santiago, Calama una vez al mes y por telemedicina");
   return null;
 }
 
@@ -481,7 +481,7 @@ function nextBariatric(state, p) {
   if (String(p.answers.insurance || "").toUpperCase().includes("FONASA") && !state?.system?.padNonEligibilityLead && !hasAnswer(p, "fonasa_tramo")) {
     return prompt("fonasa_tramo", "qué tramo Fonasa tienes A B C o D?");
   }
-  if (!hasAnswer(p, "city")) return prompt("city", "en que ciudad vives?[[MSG]]porque estamos en Santiago y Antofagasta");
+  if (!hasAnswer(p, "city")) return prompt("city", "en que ciudad vives?[[MSG]]porque atendemos en Santiago, Calama una vez al mes y por telemedicina");
   return null;
 }
 
@@ -492,7 +492,7 @@ function nextBalloon(state, p) {
   if (!hasAnswer(p, "prior_surgery")) return prompt("prior_surgery", "te has operado antes de manga bypass u otra bariátrica?");
   if (!hasAnswer(p, "comorbidities")) return prompt("comorbidities", "tienes alguna enfermedad importante diagnosticada?");
   if (!hasAnswer(p, "insurance")) return prompt("insurance", "tienes fonasa isapre o particular?");
-  if (!hasAnswer(p, "city")) return prompt("city", "en que ciudad vives?[[MSG]]porque estamos en Santiago y Antofagasta");
+  if (!hasAnswer(p, "city")) return prompt("city", "en que ciudad vives?[[MSG]]porque atendemos en Santiago, Calama una vez al mes y por telemedicina");
   return null;
 }
 
@@ -509,7 +509,7 @@ function nextAbdomen(state, p) {
   if (String(p.answers.insurance || "").toUpperCase().includes("FONASA") && !state?.system?.padNonEligibilityLead && !hasAnswer(p, "fonasa_tramo")) {
     return prompt("fonasa_tramo", "qué tramo Fonasa tienes A B C o D?");
   }
-  if (!hasAnswer(p, "city")) return prompt("city", "en que ciudad vives?[[MSG]]porque estamos en Santiago y Antofagasta");
+  if (!hasAnswer(p, "city")) return prompt("city", "en que ciudad vives?[[MSG]]porque atendemos en Santiago, Calama una vez al mes y por telemedicina");
   return null;
 }
 
