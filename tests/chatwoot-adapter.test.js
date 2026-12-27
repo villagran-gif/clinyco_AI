@@ -153,3 +153,24 @@ test("audio con texto conserva el texto del paciente y un audio saliente no crea
   assert.equal(parseChatwootInbound({ ...incoming, content: "Hola", attachments: audio }).userText, "Hola");
   assert.equal(parseChatwootInbound({ ...incoming, message_type: "outgoing", content: "", attachments: audio }).userText, "");
 });
+
+test("modo de prueba: sólo atiende los teléfonos configurados y conserva el control humano", () => {
+  const event = (message_type, phone_number, type) => parseChatwootInbound({
+    event: "message_created", id: 1, message_type, content: "hola", account: { id: 162472 },
+    conversation: { id: 7 }, sender: { phone_number, type },
+  });
+  const previous = process.env.ANTONIA_TEST_PHONES;
+  try {
+    process.env.ANTONIA_TEST_PHONES = "+56 9 0000 0001, +56900000002";
+    assert.equal(event("incoming", "+56900000001").eventType, "conversation:message");
+    assert.equal(event("incoming", "+56900000003").skipReason, "test_mode");
+    assert.equal(event("incoming", undefined).eventType, "conversation:ignored");
+    assert.equal(event("outgoing", undefined, "user").eventType, "conversation:message");
+    process.env.ANTONIA_TEST_PHONES = "true";
+    assert.equal(event("incoming", undefined).skipReason, "test_mode");
+    delete process.env.ANTONIA_TEST_PHONES;
+    assert.equal(event("incoming", "+56900000003").eventType, "conversation:message");
+  } finally {
+    if (previous === undefined) delete process.env.ANTONIA_TEST_PHONES; else process.env.ANTONIA_TEST_PHONES = previous;
+  }
+});
