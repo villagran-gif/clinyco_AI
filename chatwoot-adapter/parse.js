@@ -45,11 +45,25 @@ export function chatwootSkipReason(payload) {
   return null;
 }
 
+/**
+ * Modo de prueba: si ANTONIA_TEST_PHONES tiene algún valor, sólo se atienden mensajes
+ * entrantes de esos teléfonos. Un valor sin teléfonos válidos no atiende a nadie.
+ * Los mensajes del equipo pasan siempre, para conservar el control humano.
+ */
+function outsideTestPhones(messageType, phone) {
+  const configured = String(process.env.ANTONIA_TEST_PHONES || "").trim();
+  if (!configured || messageType !== "incoming") return false;
+  const digits = (v) => String(v || "").replace(/\D/g, "");
+  const allowed = configured.split(",").map(digits).filter((v) => v.length >= 8);
+  return !allowed.includes(digits(phone));
+}
+
 export function parseChatwootInbound(payload) {
-  const skipReason = chatwootSkipReason(payload);
   const conv = payload?.conversation || {};
   const sender = payload?.sender || conv.meta?.sender || {};
   const messageType = payload?.message_type || null;
+  const skipReason = chatwootSkipReason(payload) ||
+    (outsideTestPhones(messageType, sender.phone_number) ? "test_mode" : null);
 
   const authorType = messageType === "incoming" ? "user" : "business";
   const senderType = String(sender?.type || payload?.sender_type || "").toLowerCase();

@@ -28,6 +28,7 @@ Chatwoot
 - `CHATWOOT_ACCOUNT_ID` — cuenta Chatwoot.
 - `CHATWOOT_API_URL` — default `https://app.chatwoot.com`.
 - `CHATWOOT_AUTO_LABELS_ENABLED` — con `true`, etiqueta ciudad, procedimiento, etapa y origen Meta. Conserva las etiquetas del equipo. Las etapas 4 (evaluación realizada) y 5 (cirugía realizada) las marca el equipo.
+- `ANTONIA_TEST_PHONES` — teléfonos con código de país, separados por comas. Si tiene algún valor, Antonia sólo atiende a esos teléfonos e ignora los demás mensajes de pacientes. Borrarla para atender a todos.
 - `CHATWOOT_ADAPTER_DRY_RUN` — evita envío real cuando se habilita explícitamente.
 
 Chatwoot es el único transporte conversacional soportado por el runtime actual.
