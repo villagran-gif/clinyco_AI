@@ -64,9 +64,9 @@
     {
       "activo": true,
       "pregunta_frecuente": "Atienden en Santiago",
-      "respuesta_aprobada": "En Santiago por ahora se puede orientar por telemedicina y algunas cirugias se realizan alla segun el caso.",
+      "respuesta_aprobada": "Si, atendemos en Santiago, en Av. Apoquindo 4775, Las Condes. Tambien hay telemedicina medica segun agenda.",
       "cuando_derivar": "Si necesita coordinacion exacta o caso clinico especifico.",
-      "no_prometer": "No prometer consulta presencial general en Santiago si no esta confirmada.",
+      "no_prometer": "No prometer fechas ni horarios que no esten publicados en la agenda.",
       "notas_para_bot": "Ser claro y simple."
     }
   ]

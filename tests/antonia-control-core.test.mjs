@@ -59,7 +59,7 @@ function inbound({mode='human_active',createdAt='2026-09-13T20:05:00Z',resumedAt
     buildOpenAISystemPrompt:()=>'',buildStateSummary:()=>'',getHistory:()=>history,
     askAntoniaAI:async x=>{modelInput=x;return typeof decision === 'string' ? decision : JSON.stringify(decision)},
     guardOpenAiSchedulingClaims:r=>({reply:r}),sendManagedReply:async args=>{sent++;return {ok:true,reply:args.reply}},
-    reviewErrorCode:()=>'',
+    reviewErrorCode:()=>'',existingAppointmentCheck:async()=>null,
   };
   const handler=vm.runInNewContext(handlerSource+'\nhandleInboundWebhook',context);
   const response={statusCode:200,status(n){this.statusCode=n;return this},json(body){this.body=body;return body}};
