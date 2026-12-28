@@ -1,3 +1,5 @@
+import { extractRut } from '../extraction/identity-normalizers.js';
+
 const norm = value => String(value || '')
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .toLowerCase().replace(/\s+/g,' ').trim();
@@ -8,8 +10,11 @@ const validIso = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(`${value
 export const rutKey = value => String(value || '').toUpperCase().replace(/[^0-9K]/g,'');
 
 export function appointmentStatusIntent(text,{pending=false}={}) {
-  if(pending) return true;
   const n=norm(text);
+  // While waiting for a detail, continue only if this message provides one.
+  if(pending && (extractRut(text) || extractAppointmentDate(text) || extractAppointmentTime(text) ||
+      /\b(?:dr|dra|doctor|doctora)\b|\b(?:mi|la|esa)\s+(?:cita|hora)\b/.test(n)) &&
+      !/\b(?:necesito|quiero|busco)\s+(?:una\s+)?(?:hora|cita)\b|\b(?:agendar|reservar|precio|valor|cuesta)\b/.test(n)) return true;
   const existing=/tengo\s+(?:una\s+)?(?:hora|cita)|tenia\s+(?:una\s+)?(?:hora|cita)|hora\s+agendada|cita\s+agendada|confirmar\s+(?:una\s+)?(?:hora|cita)|sigue\s+(?:vigente|agendada)|vigente|anulad|cancelad|me\s+llego\s+.*correo/.test(n);
   if(!existing) return false;
   const newBooking=/\b(?:necesito|quiero|busco)\s+(?:una\s+)?hora\b|\b(?:agendar|reservar)\b/.test(n);

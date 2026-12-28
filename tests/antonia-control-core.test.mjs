@@ -5,6 +5,8 @@ import { readFile } from 'node:fs/promises';
 import { ControlError, controlKey } from '../conversation/control.js';
 import { runModelBooking } from '../conversation/model-booking.js';
 import { conversationContext, parseConversationDecision, applyConversationFacts, recentConversationHistory } from '../conversation/model-conversation.js';
+import { createInboundBursts, mergeBurstHistory } from '../conversation/inbound-burst.js';
+import { appointmentStatusIntent, recoverAppointmentCriteria } from '../conversation/appointment-check.js';
 const source=await readFile(new URL('../server.js',import.meta.url),'utf8');
 const sendSource=source.slice(source.indexOf('async function sendManagedReply('),source.indexOf('\nfunction resJsonSkip('));
 const handlerSource=source.slice(source.indexOf('const handleInboundWebhook ='),source.indexOf('\nfunction requireChatwootBearer('));
@@ -37,7 +39,7 @@ test('actual audio path checks authority after generation and between intro and 
     assert.deepEqual(f.sent,pauseDuring==='generation'?[]:['intro']);assert.deepEqual(f.history,[]);
   }
 });
-function inbound({mode='human_active',createdAt='2026-09-13T20:05:00Z',resumedAt=null,userText='Explícame la recuperación',decision={action:'conversation',patientSubject:'self',reply:'La recuperación depende de la evaluación.',facts:[]}, booking={}}={}) {
+function inbound({mode='human_active',createdAt='2026-09-13T20:05:00Z',resumedAt=null,userText='Explícame la recuperación',decision={action:'conversation',patientSubject:'self',reply:'La recuperación depende de la evaluación.',facts:[]}, booking={},bursts=createInboundBursts(),onModel=()=>{},rejectStale=false}={}) {
   const state={system:{aiEnabled:false,humanTakenOver:true,botMessagesSent:0},preevaluation:{awaiting:'weight',active:true},melania:{active:true},booking,identity:{savedDataShown:true},contactDraft:{},dealDraft:{}};
   const messages=[{role:'user',content:'Quiero información sobre conversión'},{role:'assistant',content:'El equipo ya explicó los requisitos.'}];
   let modelInput,history=[],sent=0,searches=0,changes=[];
@@ -57,8 +59,9 @@ function inbound({mode='human_active',createdAt='2026-09-13T20:05:00Z',resumedAt
     isRecentOutboundEcho:()=>false,resumeSoftHandoffIfAllowed:()=>false,botMessageLimitReached:()=>false,
     claimInboundUserMessage:async x=>{messages.push({role:'user',content:x.content});return true},
     buildOpenAISystemPrompt:()=>'',buildStateSummary:()=>'',getHistory:()=>history,
-    askAntoniaAI:async x=>{modelInput=x;return typeof decision === 'string' ? decision : JSON.stringify(decision)},
-    guardOpenAiSchedulingClaims:r=>({reply:r}),sendManagedReply:async args=>{sent++;return {ok:true,reply:args.reply}},
+    askAntoniaAI:async x=>{modelInput=x;onModel();return typeof decision === 'string' ? decision : JSON.stringify(decision)},
+    guardOpenAiSchedulingClaims:r=>({reply:r}),sendManagedReply:async args=>{if(rejectStale)return {ok:true,skipped:'stale_message_after_delay'};sent++;return {ok:true,reply:args.reply}},
+    inboundBursts:bursts,mergeBurstHistory,resJsonSkip:reason=>({ok:true,skipped:reason}),
     reviewErrorCode:()=>'',existingAppointmentCheck:async()=>null,
   };
   const handler=vm.runInNewContext(handlerSource+'\nhandleInboundWebhook',context);
@@ -114,4 +117,78 @@ test('actual handler persists human request instead of merely muting a cached sn
   f.state.system.aiEnabled=true;f.state.system.humanTakenOver=false;
   await f.run();assert.equal(f.response.statusCode,200);assert.equal(f.changes.length,1);
   assert.equal(f.changes[0].mode,'human_active');assert.equal(f.changes[0].expectedRevision,2);
+});
+
+// Several quick messages from the same patient get one reply (message id is 999).
+const active=f=>{f.state.system.aiEnabled=true;f.state.system.humanTakenOver=false;return f};
+test('burst: a message with a newer one waiting is kept without calling the model',async()=>{
+  const bursts=createInboundBursts();bursts.arrived('cw:123','1000');
+  const f=active(inbound({mode:'bot_active',bursts,userText:'Hola'}));await f.run();
+  assert.equal(f.response.body.skipped,'answered_with_newer_message');
+  assert.equal(f.sent,0);assert.equal(f.modelInput,undefined);
+  assert.equal(f.messages.at(-1).content,'Hola');
+  assert.deepEqual(bursts.take('cw:123').map(t=>t.text),['Hola']);
+});
+test('burst: the newest message is answered with every pending text and its facts',async()=>{
+  const bursts=createInboundBursts();bursts.arrived('cw:123','998');
+  bursts.defer('cw:123',{text:'Peso 90 kilos',imageUrls:['https://example.test/a.jpg'],referralContext:null});
+  const f=active(inbound({mode:'bot_active',bursts,userText:'¿Me sirve el balón?',decision:{action:'conversation',patientSubject:'self',reply:'Depende de la evaluación.',
+    facts:[{field:'weightKg',value:90,subject:'self',evidence:'Peso 90 kilos'}]}}));
+  f.messages.push({role:'user',content:'Peso 90 kilos'});await f.run();
+  assert.equal(f.sent,1);
+  assert.equal(f.modelInput.history.at(-1).content,'Peso 90 kilos\n¿Me sirve el balón?');
+  assert.equal(f.modelInput.history.at(-2).role,'assistant');
+  assert.equal(f.modelInput.imageUrls.length,1);
+  assert.equal(f.state.conversation.facts[0].value,90);
+  assert.equal(bursts.superseded('cw:123','1'),false);
+});
+test('burst: a message arriving while the model thinks drops the partial reply and keeps the text',async()=>{
+  const bursts=createInboundBursts();
+  const f=active(inbound({mode:'bot_active',bursts,onModel:()=>bursts.arrived('cw:123','1000')}));await f.run();
+  assert.equal(f.sent,0);assert.equal(f.response.body.skipped,'answered_with_newer_message');
+  assert.equal(bursts.take('cw:123').length,1);
+});
+test('burst: a reply discarded during the typing delay is returned to the newer turn',async()=>{
+  const bursts=createInboundBursts();bursts.arrived('cw:123','1000');
+  const f=active(inbound({mode:'bot_active',bursts,rejectStale:true,booking:{modelConfirmation:{presented:true}},onModel:()=>{bursts.finished('cw:123','1000');bursts.arrived('cw:123','1000')}}));
+  await f.run();assert.equal(bursts.take('cw:123').length,1);
+});
+test('burst: asking for a person is honoured even when the patient writes again',async()=>{
+  const bursts=createInboundBursts();
+  const f=active(inbound({mode:'bot_active',bursts,userText:'Quiero hablar con una persona',onModel:()=>bursts.arrived('cw:123','1000'),
+    decision:{action:'human_request',patientSubject:'self',reply:'Queda pendiente atención humana.',facts:[]}}));
+  await f.run();assert.equal(f.sent,1);assert.equal(f.changes[0].mode,'human_active');
+});
+test('burst: the answer to a presented reservation is never merged away',async()=>{
+  const bursts=createInboundBursts();bursts.arrived('cw:123','1000');
+  const f=active(inbound({mode:'bot_active',bursts,userText:'Sí',booking:{modelConfirmation:{presented:true}},
+    decision:{action:'booking',patientSubject:'self',reply:'Reserva',facts:[],booking:{operation:'confirm'}}}));
+  await f.run();assert.equal(f.modelInput.history.at(-1).content,'Sí');assert.equal(f.sent,1);
+});
+test('burst: retries and unordered ids do not supersede, and another chat is unaffected',()=>{
+  const b=createInboundBursts();b.arrived('a','10');b.arrived('a','9');b.arrived('a','10');
+  assert.equal(b.superseded('a','10'),false);assert.equal(b.superseded('a','9'),true);assert.equal(b.superseded('b','9'),false);
+  assert.equal(b.superseded('a',null),false);
+  assert.deepEqual(mergeBurstHistory([{role:'user',content:'x'}],['x']),[{role:'user',content:'x'}]);
+});
+
+const checkSource=source.slice(source.indexOf('async function existingAppointmentCheck('),source.indexOf('async function loadPublishedAgendaweb()'));
+const check=vm.runInNewContext(checkSource+'\nexistingAppointmentCheck',{appointmentStatusIntent,recoverAppointmentCriteria,
+  recoverAppointmentProfessional:(t,f)=>f});
+test('appointment status: unverified identity is told once and never asked for the RUT',async()=>{
+  const state={system:{},identity:{},contactDraft:{}};
+  const first=await check({state,userText:'Tengo una cita mañana',history:[]});
+  assert.equal(first.status,'identity_not_verified');assert.doesNotMatch(first.reply,/RUT/);
+  assert.equal(await check({state,userText:'¿Cuánto cuesta el balón?',history:[]}),null);
+  assert.equal(await check({state,userText:'Tengo una cita mañana',history:[]}),null);
+});
+test('appointment status: changing the subject stops the questions, and each one is limited',async()=>{
+  const verified=()=>({system:{},identity:{safeToUseHistoricalContext:true},contactDraft:{c_rut:'11.111.111-1'}});
+  const state=verified();
+  assert.equal((await check({state,userText:'Tengo una cita',history:[]})).status,'missing_professional');
+  assert.equal(await check({state,userText:'¿Cuánto cuesta el balón?',history:[]}),null);
+  assert.equal(state.system.appointmentCheck.pending,false);
+  const other=verified();
+  await check({state:other,userText:'Tengo una cita',history:[]});await check({state:other,userText:'Tengo una cita',history:[]});
+  assert.equal(await check({state:other,userText:'Tengo una cita',history:[]}),null);
 });
