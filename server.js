@@ -39,6 +39,7 @@ import {
   getEmojiSentimentBatch
 } from "./db.js";
 import { buildKnowledgePromptContext } from "./knowledge/prompt-context.js";
+import { startPadSync } from "./knowledge/fonasa-pad.js";
 import { resolveCustomerFromIdentifiers } from "./memory/customer-lookup.js";
 import {
   enrichStateFromCustomer,
@@ -3721,6 +3722,7 @@ app.listen(PORT, () => {
   void runConfiguredSellRestore(getCrmPool());
   startFonasapadCron();
   startMonthlyCron();
+  startPadSync({pool: getCrmPool()});
   const improvementPool = getCrmPool();
   startDailyProfessionalAgenda({pool: improvementPool});
   startImprovementReviews({ pool: improvementPool, review: createReviewer({ openai: antoniaAI, provider: ANTONIA_AI_PROVIDER, model: ANTONIA_MODEL, pool: improvementPool }) });
