@@ -41,3 +41,8 @@ test('cancelled requested time reports another active same-day appointment',()=>
  const reply=appointmentStatusReply(match,criteria);
  assert.match(reply,/09:20 figura Cancelada/);assert.match(reply,/otra cita.*09:40/);assert.match(reply,/Estado: Agendado/);
 });
+
+test('while a detail is pending only messages about that appointment continue the check',()=>{
+ for(const text of ['11.111.111-1','24/09','a las 9:20','con la dra Yevenes','es mi cita'])assert.equal(appointmentStatusIntent(text,{pending:true}),true,text);
+ for(const text of ['¿Cuánto cuesta el balón?','gracias','necesito hora con la dra Yevenes','¿dónde están ubicados?'])assert.equal(appointmentStatusIntent(text,{pending:true}),false,text);
+});

@@ -7,6 +7,7 @@ import express from "express";
 import { runModelBooking } from "./conversation/model-booking.js";
 import { conversationPrompt, conversationContext, parseConversationDecision, applyConversationFacts, recentConversationHistory } from "./conversation/model-conversation.js";
 import { appointmentStatusIntent, recoverAppointmentCriteria, matchExistingAppointments, appointmentStatusReply } from "./conversation/appointment-check.js";
+import { createInboundBursts, mergeBurstHistory } from "./conversation/inbound-burst.js";
 import { readDailySnapshot } from "./review/medinet-snapshot.js";
 import { controlKey, createControlStore, ControlError } from "./conversation/control.js";
 const antoniaControl = createControlStore(getControlPool);
@@ -110,6 +111,7 @@ const conversationHistory = new Map();
 const conversationStates = new Map();
 const hydratedConversations = new Set();
 const recentInboundMessageClaims = new Map();
+const inboundBursts = createInboundBursts();
 const conversationProcessingLocks = new Map(); // per-conversation mutex to serialize message processing
 
 // =========================
@@ -438,16 +440,32 @@ function recoverAppointmentProfessional(texts=[],fallback='') {
 
 async function existingAppointmentCheck({state,userText,history,now=new Date()}) {
   const pending=state.system?.appointmentCheck?.pending===true;
-  if(!appointmentStatusIntent(userText,{pending}))return null;
+  if(!appointmentStatusIntent(userText,{pending})){
+    // The patient moved on: stop asking for appointment data.
+    if(pending)state.system.appointmentCheck={pending:false};
+    return null;
+  }
   const userTexts=[...(history||[]).filter(x=>x?.role==='user').map(x=>String(x.content||'')),String(userText||'')].filter(Boolean);
   const prior=state.system?.appointmentCheck||{};
   const professional=recoverAppointmentProfessional(userTexts,prior.professional||'');
   const verifiedRut=state.identity?.safeToUseHistoricalContext ? state.contactDraft?.c_rut : null;
   const criteria=recoverAppointmentCriteria({texts:userTexts,rut:verifiedRut||'',professional,date:prior.date||'',time:prior.time||'',now});
   state.system ||= {};
-  if(!criteria.rut){state.system.appointmentCheck={pending:true,professional,date:criteria.date,time:criteria.time};return {reply:'Para revisar una cita ya agendada necesito confirmar tu RUT. ¿Me lo indicas?',status:'missing_rut'};}
-  if(!professional){state.system.appointmentCheck={pending:true,date:criteria.date,time:criteria.time};return {reply:'¿Con qué profesional tienes la cita que quieres revisar?',status:'missing_professional'};}
-  if(!criteria.date){state.system.appointmentCheck={pending:true,professional,time:criteria.time};return {reply:'¿De qué fecha es la cita que quieres revisar?',status:'missing_date'};}
+  // Medinet data is only disclosed to a verified identity, and a RUT typed in the
+  // chat does not verify it. Asking for it would never end, so say it once.
+  if(!criteria.rut){
+    if(prior.identityNotified)return null;
+    state.system.appointmentCheck={pending:false,identityNotified:true};
+    return {reply:'Por privacidad no puedo revisar por este chat el estado de una cita ya agendada. Debe confirmarlo una persona del equipo.',status:'identity_not_verified'};
+  }
+  const missing=!professional?'professional':!criteria.date?'date':null;
+  const asked={...prior.asked};
+  if(missing){
+    if((asked[missing]||0)>=2){state.system.appointmentCheck={pending:false};return null;}
+    asked[missing]=(asked[missing]||0)+1;
+  }
+  if(!professional){state.system.appointmentCheck={pending:true,asked,date:criteria.date,time:criteria.time};return {reply:'¿Con qué profesional tienes la cita que quieres revisar?',status:'missing_professional'};}
+  if(!criteria.date){state.system.appointmentCheck={pending:true,asked,professional,time:criteria.time};return {reply:'¿De qué fecha es la cita que quieres revisar?',status:'missing_date'};}
   try{
     const appointments=await loadAppointmentDateFromChileVps(criteria.date);
     const match=matchExistingAppointments(appointments,{...criteria,professional});
@@ -1330,6 +1348,7 @@ function splitNames(fullName) {
 
 function isStillLatestUserMessage(conversationId, expectedMessageId) {
   if (!expectedMessageId) return true;
+  if (inboundBursts.superseded(conversationId, expectedMessageId)) return false;
   const latestState = getConversationState(conversationId);
   return latestState?.system?.lastInboundMessageId === expectedMessageId;
 }
@@ -2349,7 +2368,9 @@ async function sendManagedReply({
   resolverDecision = null,
   disableAiAfterSend = false,
   handoffReasonAfterSend = null,
-  allowDuplicateText = false
+  allowDuplicateText = false,
+  // Replies that report a completed action are delivered even if the patient wrote again.
+  sendEvenIfSuperseded = false
 }) {
   await antoniaControl.assertActive(info.controlKey, info.controlRevision);
   const guardedSend = (kind, fn) => antoniaControl.send(info.controlKey, info.controlRevision, kind, fn);
@@ -2363,7 +2384,7 @@ async function sendManagedReply({
     return resJsonSkip("ai_disabled_after_delay");
   }
 
-  if (!isStillLatestUserMessage(conversationId, messageId)) {
+  if (!sendEvenIfSuperseded && !isStillLatestUserMessage(conversationId, messageId)) {
     return resJsonSkip("stale_message_after_delay");
   }
 
@@ -2417,7 +2438,7 @@ async function sendManagedReply({
         if (i > 0) {
           await sleep(300 + Math.floor(Math.random() * 450));
           if (!getConversationState(conversationId).system.aiEnabled) break;
-          if (!isStillLatestUserMessage(conversationId, messageId)) break;
+          if (!sendEvenIfSuperseded && !isStillLatestUserMessage(conversationId, messageId)) break;
         }
         try {
           receipts.push(await guardedSend('text', () => sendConversationReply(appId, conversationId, bubblesToSend[i], info)));
@@ -3433,6 +3454,8 @@ const handleInboundWebhook = async (req, res) => {
     // Serialize user message processing per conversation to prevent race conditions.
     // Without this, multiple rapid messages (e.g. data + RUT) process concurrently,
     // causing stale state reads and conflicting bot responses.
+    // Announce it before waiting, so the running turn knows a newer message exists.
+    if (!isRecentOutboundEcho(state, userText)) inboundBursts.arrived(conversationId, messageId);
     const convLock = acquireConversationLock(conversationId);
     await convLock.ready;
     try {
@@ -3558,28 +3581,52 @@ const handleInboundWebhook = async (req, res) => {
     state.system.lastQuestionKey = null;
     if (info.referralContext?.sourceType === "ad") state.system.fromMetaAd = true;
 
+    // A newer message is already waiting: it will answer this one too. A reply to a
+    // presented reservation is never merged, because it may be the patient's consent.
+    const thisTurn = {text:userText,imageUrls:info.imageUrls || [],referralContext:info.referralContext || null};
+    if (inboundBursts.superseded(conversationId, messageId) && state.booking?.modelConfirmation?.presented !== true) {
+      inboundBursts.defer(conversationId, thisTurn);
+      await persistConversationSnapshot(conversationId, state, channelLabel);
+      return res.json(resJsonSkip("answered_with_newer_message"));
+    }
+    const burst = [...inboundBursts.take(conversationId), thisTurn];
+    const turnText = burst.map(turn => turn.text).join("\n");
+    const imageUrls = burst.flatMap(turn => turn.imageUrls);
+    const referralContext = burst.map(turn => turn.referralContext).filter(Boolean).at(-1) || null;
+
     // Every conversational turn reaches the model. Only an explicit booking
     // decision may enter the existing validated transaction engine below.
     const recent = dbEnabled()
       ? await getRecentCompleteConversationHistory(conversationId, MAX_HISTORY_MESSAGES)
       : getHistory(conversationId);
-    const history = recentConversationHistory(recent, { messageId, userText, limit: MAX_HISTORY_MESSAGES });
+    const history = mergeBurstHistory(
+      recentConversationHistory(recent, { messageId, userText, limit: MAX_HISTORY_MESSAGES }),
+      burst.map(turn => turn.text));
     conversationHistory.set(conversationId, history);
-    const appointmentCheck = await existingAppointmentCheck({state,userText,history});
+    const appointmentCheck = await existingAppointmentCheck({state,userText:turnText,history});
     if (appointmentCheck) {
       await persistConversationSnapshot(conversationId,state,channelLabel);
       const result=await sendManagedReply({appId,conversationId,messageId,userText,
         reply:appointmentCheck.reply,kind:'appointment_status_check',state,info,channelLabel,
+        sendEvenIfSuperseded:true,
         resolverDecision:{stage:'appointment_status_check',nextAction:appointmentCheck.status,reason:'Verified existing appointment lookup'}});
       return res.json(result);
     }
     await antoniaControl.assertActive(info.controlKey, info.controlRevision);
     const decision = parseConversationDecision(await askAntoniaAI({
       systemPrompt: buildOpenAISystemPrompt(), stateSummary: conversationContext(state),
-      history, structured: true, imageUrls: info.imageUrls || [], referralContext: info.referralContext || null,
+      history, structured: true, imageUrls, referralContext,
     }));
     await antoniaControl.assertActive(info.controlKey, info.controlRevision);
-    applyConversationFacts(state, decision, { userText, messageId });
+    // The patient kept writing while the model was thinking. Only replies without
+    // side effects are dropped; the newer turn answers with the complete text.
+    const droppable = decision.action === "conversation" ||
+      (decision.action === "booking" && decision.booking.operation === "search");
+    if (droppable && inboundBursts.superseded(conversationId, messageId)) {
+      burst.forEach(turn => inboundBursts.defer(conversationId, turn));
+      return res.json(resJsonSkip("answered_with_newer_message"));
+    }
+    applyConversationFacts(state, decision, { userText: turnText, messageId });
     state.system.resumeContextPending = false;
     state.leadScore = calculateLeadScore(state);
     await persistConversationSnapshot(conversationId, state, channelLabel);
@@ -3589,10 +3636,12 @@ const handleInboundWebhook = async (req, res) => {
       try {
         result = await sendManagedReply({appId, conversationId, messageId, userText,
         reply: guarded.reply, kind: "model_conversation", state, info, channelLabel,
+        sendEvenIfSuperseded: decision.action === "human_request",
         resolverDecision: {stage:"model_conversation",nextAction:decision.action,reason:"Contextual model decision"},
         disableAiAfterSend: decision.action === "human_request",
         handoffReasonAfterSend: decision.action === "human_request" ? "patient_requested_human" : null,
         });
+        if (result?.skipped === "stale_message_after_delay") burst.forEach(turn => inboundBursts.defer(conversationId, turn));
       } finally {
         if (decision.action === "human_request") {
           await antoniaControl.change(info.controlKey, {mode:"human_active",actor:"antonia:patient_request",
@@ -3603,7 +3652,7 @@ const handleInboundWebhook = async (req, res) => {
     }
 
     // Exam requests must pass the published service catalogue before any AI questions.
-    let examRequest = requestedExam(userText);
+    let examRequest = requestedExam(turnText);
     // Recover exam context in conversations started before this deployment.
     if (!examRequest && !state.booking?.unpublishedExam && examFollowup(userText)) {
       try {
@@ -3639,7 +3688,7 @@ const handleInboundWebhook = async (req, res) => {
     }
 
     // Never enter automatic booking for an endoscopy, including sessions opened before this policy.
-    const normalizedProcedureText = String(userText || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const normalizedProcedureText = String(turnText || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     const endoscopyRequest = /endoscop|gastroscop/.test(normalizedProcedureText) &&
       /agend|reserv|hora|cupo|turno|quiero|necesito|hacerme|disponib/.test(normalizedProcedureText);
     if (endoscopyRequest || isEndoscopyBooking(state.melania?.chosenProfessional) ||
@@ -3663,7 +3712,8 @@ const handleInboundWebhook = async (req, res) => {
       assertActive:()=>antoniaControl.assertActive(info.controlKey,info.controlRevision),
     });
     const bookingResult = await sendManagedReply({appId,conversationId,messageId,userText,
-      reply:bookingReply,kind:"model_booking",state,info,channelLabel});
+      reply:bookingReply,kind:"model_booking",state,info,channelLabel,
+      sendEvenIfSuperseded:decision.booking.operation !== "search"});
     if (bookingResult.ok && !bookingResult.skipped && bookingResult.reply?.includes(bookingReply) &&
         state.booking.modelConfirmation?.messageId === String(messageId)) {
       state.booking.modelConfirmation.presented = true;
@@ -3671,6 +3721,7 @@ const handleInboundWebhook = async (req, res) => {
     }
     return res.json(bookingResult);
     } finally {
+      inboundBursts.finished(conversationId, messageId);
       // Release per-conversation lock so the next queued message can proceed
       convLock.release();
     }
