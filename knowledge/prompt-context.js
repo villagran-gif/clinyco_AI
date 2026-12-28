@@ -1,5 +1,6 @@
 import { readAllKnowledge } from "./repository.js";
 import { OPERATING_SCOPE } from "../config/operating-scope.js";
+import { currentPadPromptLines } from "./fonasa-pad.js";
 
 function listActiveRecords(payload) {
   if (!payload || !Array.isArray(payload.records)) return [];
@@ -14,7 +15,7 @@ function formatList(values = []) {
 
 export function buildKnowledgePromptContext() {
   const snapshot = readAllKnowledge();
-  const lines = [OPERATING_SCOPE];
+  const lines = [OPERATING_SCOPE, ...currentPadPromptLines()];
 
   // --- Profesionales detalle operativo (from "Equipo medico" tab) ---
   const profDetail = (snapshot.professionals_detail?.records || [])
